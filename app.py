@@ -1,14 +1,15 @@
 import os
-from flask import Flask, request, send_file, render_template, jsonify
-from gtts import gTTS
 from io import BytesIO
-from google import genai
 from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request, send_file
+from google import genai
+from gtts import gTTS
 
 load_dotenv()
 
 app = Flask(__name__)
-MODEL_NAME = "gemini-3-flash-preview"
+MODEL_NAME = "gemini-3.5-flash-lite"
+
 
 def text_to_audio_file(text):
     tts = gTTS(text)
@@ -31,24 +32,23 @@ def ask_question(content):
     client = genai.Client(api_key=api_key)
     response = client.models.generate_content(
         model=MODEL_NAME,
-        contents=question_content
+        contents=question_content,
     )
-    print(response.text)
     return response.text
-# ask_question("how are you?")
 
-@app.route('/')
+
+@app.route("/")
 def index():
-    return render_template('index.html')
+    return render_template("index.html")
 
-@app.route('/speak', methods=['POST'])
+
+@app.route("/speak", methods=["POST"])
 def speak():
-    sentence = request.form.get('sentence')
-    print(sentence)
-    print(type(sentence))
+    sentence = (request.form.get("sentence") or "").strip()
 
     if not sentence:
-        return {"error": "Please provide a sentence"}, 400
+        return jsonify({"error": "Please provide a sentence"}), 400
+
     try:
         answer = ask_question(sentence)
     except Exception as exc:
@@ -57,9 +57,10 @@ def speak():
     if not answer:
         return jsonify({"error": "AI returned an empty answer"}), 502
 
+
     audio_file = text_to_audio_file(answer)
-    return send_file(audio_file, mimetype='audio/mpeg')
+    return send_file(audio_file, mimetype="audio/mpeg", max_age=0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     app.run(debug=True)
